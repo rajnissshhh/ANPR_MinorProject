@@ -1,10 +1,7 @@
 import sqlite3
 import os
 
-
-# ============================================================
 # DATABASE PATH
-# ============================================================
 
 BASE_DIR = os.path.dirname(
     os.path.abspath(__file__)
@@ -15,10 +12,8 @@ DB_PATH = os.path.join(
     "anpr.db"
 )
 
-
-# ============================================================
 # CONNECTION
-# ============================================================
+
 
 def get_connection():
 
@@ -30,9 +25,7 @@ def get_connection():
     return conn
 
 
-# ============================================================
 # INITIALIZE DATABASE
-# ============================================================
 
 def init_database():
 
@@ -40,9 +33,8 @@ def init_database():
 
     cursor = conn.cursor()
 
-    # --------------------------------------------------------
     # Check whether table exists
-    # --------------------------------------------------------
+    
 
     cursor.execute("""
         SELECT name
@@ -53,9 +45,7 @@ def init_database():
 
     table_exists = cursor.fetchone()
 
-    # --------------------------------------------------------
     # New database
-    # --------------------------------------------------------
 
     if not table_exists:
 
@@ -71,9 +61,7 @@ def init_database():
 
     else:
 
-        # ----------------------------------------------------
         # Existing database
-        # ----------------------------------------------------
 
         cursor.execute(
             "PRAGMA table_info(detections)"
@@ -84,9 +72,7 @@ def init_database():
             for row in cursor.fetchall()
         ]
 
-        # ----------------------------------------------------
         # Old column: numberplate
-        # ----------------------------------------------------
 
         if (
             "numberplate" in columns
@@ -107,9 +93,8 @@ def init_database():
                 for c in columns
             ]
 
-        # ----------------------------------------------------
         # Old column: time
-        # ----------------------------------------------------
+    
 
         if (
             "time" in columns
@@ -130,9 +115,7 @@ def init_database():
                 for c in columns
             ]
 
-        # ----------------------------------------------------
         # Add missing number_plate
-        # ----------------------------------------------------
 
         if "number_plate" not in columns:
 
@@ -141,9 +124,8 @@ def init_database():
                 ADD COLUMN number_plate TEXT
             """)
 
-        # ----------------------------------------------------
+      
         # Add missing location
-        # ----------------------------------------------------
 
         if "location" not in columns:
 
@@ -152,10 +134,8 @@ def init_database():
                 ADD COLUMN location TEXT
             """)
 
-        # ----------------------------------------------------
         # Add missing date
-        # ----------------------------------------------------
-
+    
         if "detection_date" not in columns:
 
             cursor.execute("""
@@ -163,9 +143,7 @@ def init_database():
                 ADD COLUMN detection_date TEXT
             """)
 
-        # ----------------------------------------------------
         # Add missing time
-        # ----------------------------------------------------
 
         if "detection_time" not in columns:
 
@@ -177,10 +155,7 @@ def init_database():
     conn.commit()
     conn.close()
 
-
-# ============================================================
 # SAVE DETECTION
-# ============================================================
 
 def save_detection_to_db(
     number_plate,
@@ -213,10 +188,7 @@ def save_detection_to_db(
 
     conn.close()
 
-
-# ============================================================
 # GET ALL DETECTIONS
-# ============================================================
 
 def get_all_detections():
 
@@ -243,10 +215,7 @@ def get_all_detections():
 
     return rows
 
-
-# ============================================================
 # DELETE ALL DETECTIONS
-# ============================================================
 
 def clear_database():
 
@@ -262,10 +231,8 @@ def clear_database():
 
     conn.close()
 
-
-# ============================================================
 # DELETE ONE DETECTION
-# ============================================================
+
 
 def delete_detection(
     detection_id
@@ -290,9 +257,7 @@ def delete_detection(
     conn.close()
 
 
-# ============================================================
 # INITIALIZE
-# ============================================================
 
 if __name__ == "__main__":
 

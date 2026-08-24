@@ -17,9 +17,9 @@ from config import (
 from ocr.model import ocr_transform
 
 
-# ============================================================
+ 
 # OCR CHARACTER
-# ============================================================
+ 
 
 def recognize_character(
     char_crop,
@@ -83,18 +83,15 @@ def recognize_character(
     )
 
 
-# ============================================================
+ 
 # PLATE DETECTION
-# ============================================================
+ 
 
-def detect_plates(
-    plate_yolo,
-    frame
-):
+def detect_plates(plate_yolo, frame):
 
     results = plate_yolo(
         frame,
-        conf=PLATE_CONF,
+        conf=0.20,
         verbose=False
     )[0]
 
@@ -102,9 +99,14 @@ def detect_plates(
 
     for box in results.boxes:
 
-        x1, y1, x2, y2 = (
-            box.xyxy[0].tolist()
-        )
+        x1, y1, x2, y2 = box.xyxy[0].tolist()
+
+        w = x2 - x1
+        h = y2 - y1
+
+        # Reject extremely tiny false detections
+        if w < 30 or h < 15:
+            continue
 
         boxes.append(
             (
@@ -117,10 +119,9 @@ def detect_plates(
 
     return boxes
 
-
-# ============================================================
+ 
 # CHARACTER DETECTION
-# ============================================================
+ 
 
 def detect_chars(
     char_yolo,
@@ -234,9 +235,9 @@ def detect_chars(
     return ordered_boxes
 
 
-# ============================================================
+ 
 # VALID PLATE
-# ============================================================
+ 
 
 def is_valid_plate(
     text
@@ -259,9 +260,9 @@ def is_valid_plate(
     )
 
 
-# ============================================================
+ 
 # PROCESS FRAME
-# ============================================================
+ 
 
 def process_frame(
     frame,
@@ -474,9 +475,9 @@ def process_frame(
     return detected_plates
 
 
-# ============================================================
+ 
 # TEMPORAL FILTER
-# ============================================================
+ 
 
 def get_stable_plates(
     detections
