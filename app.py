@@ -8,6 +8,7 @@ from ui.database_page import database_mode
 
  
 # PAGE CONFIG
+#anprsystem
  
 
 st.set_page_config(
@@ -40,7 +41,7 @@ st.caption(
 
 
  
-# NAVIGATION
+# NAVIGATION_Bar
  
 
 mode = st.radio(
