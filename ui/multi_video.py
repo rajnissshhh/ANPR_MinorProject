@@ -579,6 +579,115 @@ def multi_video_mode():
             "saved to SQLite database."
         )
 
+        # ====================================================
+        # SHOW PLATE THUMBNAILS — grouped by video
+        # ====================================================
+
+        if all_results:
+
+            # Group results by video number (preserves
+            # upload order)
+
+            from collections import defaultdict
+
+            by_video = defaultdict(list)
+
+            for result in all_results:
+
+                by_video[
+                    result["Video Number"]
+                ].append(result)
+
+            st.subheader(
+                "🏷️ Detected Plates by Video"
+            )
+
+            for video_num in sorted(
+                by_video.keys()
+            ):
+
+                group = by_video[video_num]
+
+                # Use the filename from the first entry
+
+                video_name = group[0]["Video"]
+
+                location = group[0]["Location"]
+
+                label = (
+                    f"📹 Video {video_num} — "
+                    f"{video_name}  "
+                    f"({len(group)} plate(s) detected)"
+                )
+
+                with st.expander(
+                    label,
+                    expanded=True
+                ):
+
+                    st.caption(
+                        f"📍 Location: **{location}**  "
+                        f"| Date: **{group[0]['Detected Date']}**"
+                    )
+
+                    for result in group:
+
+                        img_path = result.get(
+                            "PlateImagePath"
+                        )
+
+                        with st.container():
+
+                            cols = st.columns(
+                                [1, 4]
+                            )
+
+                            with cols[0]:
+
+                                if (
+                                    img_path
+                                    and
+                                    os.path.exists(
+                                        img_path
+                                    )
+                                ):
+
+                                    st.image(
+                                        img_path,
+                                        caption=result[
+                                            "Vehicle"
+                                        ],
+                                        use_container_width=True
+                                    )
+
+                                else:
+
+                                    st.write("🚗")
+
+                            with cols[1]:
+
+                                st.write(
+                                    f"**Plate:** {result['Vehicle']}"
+                                )
+
+                                st.write(
+                                    f"**Video Timestamp:** "
+                                    f"{result['Video Timestamp']}"
+                                )
+
+                                st.write(
+                                    f"**Detected:** "
+                                    f"{result['Detected Date']} "
+                                    f"{result['Detected Time']}"
+                                )
+
+                                st.write(
+                                    f"**Confidence:** "
+                                    f"{result['Confidence']:.2%}"
+                                )
+
+                        st.divider()
+
     # ========================================================
     # LOAD DATABASE FOR GRAPH
     # ========================================================

@@ -493,12 +493,61 @@ def display_database_and_graph():
     )
 
     st.dataframe(
-        df,
+        df.drop(
+            columns=["PlateImagePath"],
+            errors="ignore"
+        ),
 
         use_container_width=True,
 
         hide_index=True
     )
+
+    # ========================================================
+    # PLATE IMAGE GALLERY
+    # ========================================================
+
+    if "PlateImagePath" in df.columns:
+
+        image_rows = df[
+            df["PlateImagePath"].notna()
+            &
+            df["PlateImagePath"].astype(str).ne("None")
+            &
+            df["PlateImagePath"].astype(str).ne("")
+        ]
+
+        if not image_rows.empty:
+
+            st.subheader(
+                "📸 Plate Image Gallery"
+            )
+
+            gallery_cols = st.columns(
+                min(4, len(image_rows))
+            )
+
+            for idx, (_, row) in enumerate(
+                image_rows.iterrows()
+            ):
+
+                img_path = str(
+                    row["PlateImagePath"]
+                )
+
+                if os.path.exists(img_path):
+
+                    with gallery_cols[
+                        idx % len(gallery_cols)
+                    ]:
+
+                        st.image(
+                            img_path,
+                            caption=str(
+                                row["Vehicle"]
+                            ),
+                            use_container_width=True
+                        )
 
     # ========================================================
     # VEHICLE SEARCH
@@ -564,12 +613,61 @@ def display_database_and_graph():
         )
 
         st.dataframe(
-            vehicle_df,
+            vehicle_df.drop(
+                columns=["PlateImagePath"],
+                errors="ignore"
+            ),
 
             use_container_width=True,
 
             hide_index=True
         )
+
+        # Show plate images for this vehicle
+
+        if "PlateImagePath" in vehicle_df.columns:
+
+            image_rows = vehicle_df[
+                vehicle_df["PlateImagePath"].notna()
+                &
+                vehicle_df["PlateImagePath"]
+                    .astype(str).ne("None")
+                &
+                vehicle_df["PlateImagePath"]
+                    .astype(str).ne("")
+            ]
+
+            if not image_rows.empty:
+
+                st.subheader(
+                    "📸 Plate Images"
+                )
+
+                gallery_cols = st.columns(
+                    min(4, len(image_rows))
+                )
+
+                for idx, (_, row) in enumerate(
+                    image_rows.iterrows()
+                ):
+
+                    img_path = str(
+                        row["PlateImagePath"]
+                    )
+
+                    if os.path.exists(img_path):
+
+                        with gallery_cols[
+                            idx % len(gallery_cols)
+                        ]:
+
+                            st.image(
+                                img_path,
+                                caption=str(
+                                    row["Vehicle"]
+                                ),
+                                use_container_width=True
+                            )
 
     # ========================================================
     # GRAPH
@@ -747,12 +845,61 @@ def database_mode():
     )
 
     st.dataframe(
-        df,
+        df.drop(
+            columns=["PlateImagePath"],
+            errors="ignore"
+        ),
 
         use_container_width=True,
 
         hide_index=True
     )
+
+    # --------------------------------------------------------
+    # PLATE IMAGE GALLERY
+    # --------------------------------------------------------
+
+    if "PlateImagePath" in df.columns:
+
+        image_rows = df[
+            df["PlateImagePath"].notna()
+            &
+            df["PlateImagePath"].astype(str).ne("None")
+            &
+            df["PlateImagePath"].astype(str).ne("")
+        ]
+
+        if not image_rows.empty:
+
+            st.subheader(
+                "📸 Plate Image Gallery"
+            )
+
+            gallery_cols = st.columns(
+                min(4, len(image_rows))
+            )
+
+            for idx, (_, row) in enumerate(
+                image_rows.iterrows()
+            ):
+
+                img_path = str(
+                    row["PlateImagePath"]
+                )
+
+                if os.path.exists(img_path):
+
+                    with gallery_cols[
+                        idx % len(gallery_cols)
+                    ]:
+
+                        st.image(
+                            img_path,
+                            caption=str(
+                                row["Vehicle"]
+                            ),
+                            use_container_width=True
+                        )
 
     # --------------------------------------------------------
     # GRAPH

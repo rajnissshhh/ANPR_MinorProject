@@ -368,7 +368,11 @@ def single_video_mode():
                                     detected_date,
 
                                 detection_time=
-                                    detected_time
+                                    detected_time,
+
+                                plate_image_path=result.get(
+                                    "plate_image_path"
+                                ),
                             )
 
                             database_results.append(
@@ -422,7 +426,12 @@ def single_video_mode():
                                         detected_time,
 
                                     "Confidence":
-                                        f"{result['confidence']:.2%}"
+                                        f"{result['confidence']:.2%}",
+
+                                    "_image_path":
+                                        result.get(
+                                            "plate_image_path"
+                                        ),
                                 }
                             )
 
@@ -431,15 +440,65 @@ def single_video_mode():
                             "saved to SQLite database."
                         )
 
-                        st.dataframe(
-                            pd.DataFrame(
-                                output
-                            ),
+                        # --------------------------------
+                        # SHOW RESULTS WITH THUMBNAILS
+                        # --------------------------------
 
-                            use_container_width=True,
+                        for row in output:
 
-                            hide_index=True
-                        )
+                            with st.container():
+
+                                img_path = row.pop(
+                                    "_image_path",
+                                    None
+                                )
+
+                                cols = st.columns(
+                                    [1, 4]
+                                )
+
+                                with cols[0]:
+
+                                    if (
+                                        img_path
+                                        and
+                                        os.path.exists(
+                                            img_path
+                                        )
+                                    ):
+
+                                        st.image(
+                                            img_path,
+                                            caption=row[
+                                                "Number Plate"
+                                            ],
+                                            use_container_width=True
+                                        )
+
+                                    else:
+
+                                        st.write("🚗")
+
+                                with cols[1]:
+
+                                    st.write(
+                                        f"**Plate:** {row['Number Plate']}"
+                                    )
+
+                                    st.write(
+                                        f"**Timestamp:** {row['Timestamp']}"
+                                    )
+
+                                    st.write(
+                                        f"**Date:** {row['Detected Date']} "
+                                        f"| **Time:** {row['Detected Time']}"
+                                    )
+
+                                    st.write(
+                                        f"**Confidence:** {row['Confidence']}"
+                                    )
+
+                                st.divider()
 
             except Exception as e:
 

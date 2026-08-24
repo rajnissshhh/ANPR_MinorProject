@@ -16,7 +16,7 @@ from config import (
 )
 from ocr.model import ocr_transform
 
-
+print(f"device: {DEVICE}")
  
 # OCR CHARACTER
  
@@ -261,6 +261,29 @@ def is_valid_plate(
 
 
  
+# SHARPNESS SCORE
+ 
+
+def sharpness_score(crop):
+    """
+    Compute Laplacian variance as a proxy for
+    image sharpness.  Higher = sharper.
+    """
+
+    gray = cv2.cvtColor(
+        crop,
+        cv2.COLOR_BGR2GRAY
+    )
+
+    return float(
+        cv2.Laplacian(
+            gray,
+            cv2.CV_64F
+        ).var()
+    )
+
+
+ 
 # PROCESS FRAME
  
 
@@ -271,6 +294,17 @@ def process_frame(
     ocr_model,
     label_map
 ):
+    """
+    Returns a list of dicts, one per detected plate:
+
+        {
+            "plate":      str,
+            "confidence": float,
+            "box":        (px1, py1, px2, py2),  # in frame coords
+            "crop":       np.ndarray,             # BGR plate crop
+            "sharpness":  float,
+        }
+    """
 
     detected_plates = []
 
@@ -468,7 +502,16 @@ def process_frame(
                     plate_text,
 
                 "confidence":
-                    average_confidence
+                    average_confidence,
+
+                "box":
+                    (px1, py1, px2, py2),
+
+                "crop":
+                    plate_crop.copy(),
+
+                "sharpness":
+                    sharpness_score(plate_crop),
             }
         )
 
@@ -482,6 +525,13 @@ def process_frame(
 def get_stable_plates(
     detections
 ):
+    """
+    Accept raw detections list where each entry has:
+        timestamp, plate, confidence, crop, sharpness
+
+    Returns stable (confirmed) plates with:
+        plate, timestamp, confidence, crop, sharpness
+    """
 
     if not detections:
 
@@ -563,6 +613,14 @@ def get_stable_plates(
                     )
                 )
 
+                # Pick sharpest crop
+
+                best_entry = max(
+                    matching,
+                    key=lambda d:
+                    d.get("sharpness", 0.0)
+                )
+
                 first = matching[0]
 
                 duplicate = False
@@ -598,7 +656,18 @@ def get_stable_plates(
                                 ],
 
                             "confidence":
-                                avg_conf
+                                avg_conf,
+
+                            "crop":
+                                best_entry.get(
+                                    "crop"
+                                ),
+
+                            "sharpness":
+                                best_entry.get(
+                                    "sharpness",
+                                    0.0
+                                ),
                         }
                     )
 

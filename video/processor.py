@@ -2,12 +2,22 @@ import os
 import tempfile
 
 import cv2
+import numpy as np
 import pandas as pd
 
 from datetime import timedelta
 
+from config import PLATE_IMAGES_DIR
 from db import save_detection_to_db, get_all_detections
 from detection.pipeline import process_frame, get_stable_plates
+from detection.tracker import VehicleTracker
+
+
+# ============================================================
+# ENSURE PLATE IMAGES DIRECTORY EXISTS
+# ============================================================
+
+os.makedirs(PLATE_IMAGES_DIR, exist_ok=True)
 
 
 # ============================================================
@@ -32,6 +42,75 @@ def format_video_timestamp(
         f"{minutes:02d}:"
         f"{remaining_seconds:05.2f}"
     )
+
+
+# ============================================================
+# SAVE PLATE CROP
+# ============================================================
+
+def save_plate_image(
+    crop,
+    plate_text,
+    timestamp
+):
+    """
+    Save the best-quality plate crop to PLATE_IMAGES_DIR.
+
+    Filename: {plate_text}_{timestamp_ms}.jpg
+
+    Returns the absolute path of the saved file, or None on
+    failure.
+    """
+
+    if crop is None or crop.size == 0:
+
+        return None
+
+    # Upscale small crops for readability
+
+    h, w = crop.shape[:2]
+
+    scale = max(
+        1,
+        int(
+            min(
+                200 / max(h, 1),
+                400 / max(w, 1)
+            )
+        )
+    )
+
+    if scale > 1:
+
+        crop = cv2.resize(
+            crop,
+            (w * scale, h * scale),
+            interpolation=cv2.INTER_CUBIC
+        )
+
+    ts_ms = int(timestamp * 1000)
+
+    safe_plate = "".join(
+        c if c.isalnum() else "_"
+        for c in plate_text
+    )
+
+    filename = (
+        f"{safe_plate}_{ts_ms}.jpg"
+    )
+
+    save_path = os.path.join(
+        PLATE_IMAGES_DIR,
+        filename
+    )
+
+    cv2.imwrite(
+        save_path,
+        crop,
+        [cv2.IMWRITE_JPEG_QUALITY, 95]
+    )
+
+    return save_path
 
 
 # ============================================================
@@ -76,6 +155,8 @@ def process_video(
             cv2.CAP_PROP_FRAME_COUNT
         )
     )
+
+    tracker = VehicleTracker()
 
     raw_detections = []
 
@@ -138,7 +219,24 @@ def process_video(
             label_map
         )
 
-        for detection in detections:
+        # ----------------------------------------------------
+        # VEHICLE TRACKING — assign track_id to each box
+        # ----------------------------------------------------
+
+        boxes = [
+            d["box"]
+            for d in detections
+        ]
+
+        track_ids = tracker.update(
+            boxes,
+            frame_number
+        )
+
+        for detection, track_id in zip(
+            detections,
+            track_ids
+        ):
 
             raw_detections.append(
                 {
@@ -149,14 +247,19 @@ def process_video(
                         timestamp,
 
                     "plate":
-                        detection[
-                            "plate"
-                        ],
+                        detection["plate"],
 
                     "confidence":
-                        detection[
-                            "confidence"
-                        ]
+                        detection["confidence"],
+
+                    "crop":
+                        detection["crop"],
+
+                    "sharpness":
+                        detection["sharpness"],
+
+                    "track_id":
+                        track_id,
                 }
             )
 
@@ -174,9 +277,150 @@ def process_video(
             }
         )
 
-    return get_stable_plates(
+    # --------------------------------------------------------
+    # Per-track stable plate selection
+    # --------------------------------------------------------
+
+    stable = _get_stable_plates_per_track(
         raw_detections
     )
+
+    # --------------------------------------------------------
+    # Save best crop image for each confirmed plate
+    # --------------------------------------------------------
+
+    for entry in stable:
+
+        path = save_plate_image(
+            entry.get("crop"),
+            entry["plate"],
+            entry["timestamp"]
+        )
+
+        entry["plate_image_path"] = path
+
+    return stable
+
+
+# ============================================================
+# PER-TRACK STABLE PLATE SELECTION
+# ============================================================
+
+def _get_stable_plates_per_track(
+    raw_detections
+):
+    """
+    Group raw detections by track_id.
+
+    For each track:
+      1. Collect every (plate_text, sharpness, crop, confidence)
+         reading regardless of temporal windows — we want the
+         single globally best reading for the vehicle.
+      2. Pick the most-frequent plate text as the authoritative
+         reading (majority vote).
+      3. Among all frames that produced that text, keep the one
+         with the highest sharpness score.
+
+    Finally deduplicate across tracks: if two tracks resolved to
+    the same plate text, keep only the sharper one.
+    """
+
+    from collections import Counter
+    from config import MIN_REPEATS
+
+    # --------------------------------------------------------
+    # Group detections by track
+    # --------------------------------------------------------
+
+    tracks = {}
+
+    for d in raw_detections:
+
+        tid = d["track_id"]
+
+        if tid not in tracks:
+
+            tracks[tid] = []
+
+        tracks[tid].append(d)
+
+    # --------------------------------------------------------
+    # One best result per track
+    # --------------------------------------------------------
+
+    track_best = {}  # track_id -> single best entry
+
+    for tid, dets in tracks.items():
+
+        if len(dets) < MIN_REPEATS:
+
+            # Not enough readings to be confident
+            continue
+
+        counts = Counter(
+            d["plate"] for d in dets
+        )
+
+        best_plate, count = counts.most_common(1)[0]
+
+        if count < MIN_REPEATS:
+
+            continue
+
+        # Among all frames for this plate text, pick
+        # the one with the highest sharpness
+
+        candidates = [
+            d for d in dets
+            if d["plate"] == best_plate
+        ]
+
+        best = max(
+            candidates,
+            key=lambda d: d.get("sharpness", 0.0)
+        )
+
+        avg_conf = float(
+            sum(
+                d["confidence"]
+                for d in candidates
+            )
+            /
+            len(candidates)
+        )
+
+        track_best[tid] = {
+            "plate":      best_plate,
+            "timestamp":  best["timestamp"],
+            "confidence": avg_conf,
+            "crop":       best.get("crop"),
+            "sharpness":  best.get("sharpness", 0.0),
+        }
+
+    # --------------------------------------------------------
+    # Deduplicate across tracks by plate text:
+    # keep the sharper entry when two tracks agree on text
+    # --------------------------------------------------------
+
+    final = {}  # plate_text -> best entry
+
+    for entry in track_best.values():
+
+        plate = entry["plate"]
+
+        if plate not in final:
+
+            final[plate] = entry
+
+        elif (
+            entry["sharpness"]
+            >
+            final[plate]["sharpness"]
+        ):
+
+            final[plate] = entry
+
+    return list(final.values())
 
 
 # ============================================================
@@ -284,7 +528,12 @@ def process_video_worker(
                     "Confidence":
                         result[
                             "confidence"
-                        ]
+                        ],
+
+                    "PlateImagePath":
+                        result.get(
+                            "plate_image_path"
+                        ),
                 }
             )
 
@@ -368,7 +617,11 @@ def save_results_to_database(
 
             detection_time=result[
                 "Detected Time"
-            ]
+            ],
+
+            plate_image_path=result.get(
+                "PlateImagePath"
+            ),
         )
 
 
@@ -388,7 +641,8 @@ def database_dataframe():
                 "Vehicle",
                 "Location",
                 "Detected Date",
-                "Detected Time"
+                "Detected Time",
+                "PlateImagePath",
             ]
         )
 
@@ -399,6 +653,7 @@ def database_dataframe():
             "Vehicle",
             "Location",
             "Detected Date",
-            "Detected Time"
+            "Detected Time",
+            "PlateImagePath",
         ]
     )

@@ -55,7 +55,8 @@ def init_database():
                 number_plate TEXT NOT NULL,
                 location TEXT NOT NULL,
                 detection_date TEXT NOT NULL,
-                detection_time TEXT NOT NULL
+                detection_time TEXT NOT NULL,
+                plate_image_path TEXT
             )
         """)
 
@@ -152,6 +153,15 @@ def init_database():
                 ADD COLUMN detection_time TEXT
             """)
 
+        # Add missing plate_image_path
+
+        if "plate_image_path" not in columns:
+
+            cursor.execute("""
+                ALTER TABLE detections
+                ADD COLUMN plate_image_path TEXT
+            """)
+
     conn.commit()
     conn.close()
 
@@ -161,7 +171,8 @@ def save_detection_to_db(
     number_plate,
     location,
     detection_date,
-    detection_time
+    detection_time,
+    plate_image_path=None
 ):
 
     conn = get_connection()
@@ -174,14 +185,16 @@ def save_detection_to_db(
             number_plate,
             location,
             detection_date,
-            detection_time
+            detection_time,
+            plate_image_path
         )
-        VALUES (?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?)
     """, (
         number_plate,
         location,
         detection_date,
-        detection_time
+        detection_time,
+        plate_image_path
     ))
 
     conn.commit()
@@ -202,7 +215,8 @@ def get_all_detections():
             number_plate,
             location,
             detection_date,
-            detection_time
+            detection_time,
+            plate_image_path
         FROM detections
         ORDER BY
             detection_date ASC,

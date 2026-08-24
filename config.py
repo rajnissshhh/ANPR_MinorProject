@@ -40,6 +40,11 @@ CAR_IMAGE_PATH = os.path.join(
     "car.jpg"
 )
 
+PLATE_IMAGES_DIR = os.path.join(
+    BASE_DIR,
+    "plate_images"
+)
+
 
  
 # DETECTION SETTINGS
@@ -51,6 +56,12 @@ MIN_OCR_CONF = 0.70
 
 MIN_REPEATS = 3
 TIME_WINDOW = 2.0
+
+# IoU threshold to match a detection to an existing track
+TRACK_IOU_THRESHOLD = 0.30
+
+# Frames without a match before a track is dropped
+TRACK_MAX_AGE = 30
 
 
  
